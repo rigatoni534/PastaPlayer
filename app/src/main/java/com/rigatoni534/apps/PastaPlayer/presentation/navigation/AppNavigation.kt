@@ -61,6 +61,7 @@ import rigatoni534.apps.PastaPlayer.presentation.viewmodel.PlayerViewModel
 import rigatoni534.apps.PastaPlayer.presentation.viewmodel.PlaylistViewModel
 import kotlinx.coroutines.flow.first
 import rigatoni534.apps.PastaPlayer.presentation.components.ScreenWrapper
+import rigatoni534.apps.PastaPlayer.presentation.components.SignOffNoticeUiModel
 
 @OptIn(UnstableApi::class)
 @SuppressLint("UnrememberedGetBackStackEntry")
@@ -71,7 +72,9 @@ fun AppNavigation(
     paddingValues: PaddingValues,
     userPreferencesRepository: UserPreferencesRepository,
     onSearchBarActiveChange: (Boolean) -> Unit,
-    onOpenSidebar: () -> Unit
+    onOpenSidebar: () -> Unit,
+    signOffNotice: SignOffNoticeUiModel,
+    onOpenSignOffDownload: (String) -> Unit
 ) {
     var startDestination by remember { mutableStateOf<String?>(null) }
 
@@ -126,7 +129,9 @@ fun AppNavigation(
                         navController = navController, 
                         paddingValuesParent = paddingValues, 
                         playerViewModel = playerViewModel,
-                        onOpenSidebar = onOpenSidebar
+                        onOpenSidebar = onOpenSidebar,
+                        signOffNotice = signOffNotice,
+                        onOpenSignOffDownload = onOpenSignOffDownload
                     )
                 }
             }

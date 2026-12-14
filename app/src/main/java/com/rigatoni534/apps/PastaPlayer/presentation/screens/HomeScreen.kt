@@ -98,6 +98,7 @@ import rigatoni534.apps.PastaPlayer.presentation.components.HomeGradientTopBar
 import rigatoni534.apps.PastaPlayer.presentation.components.HomeMetricsRow
 import rigatoni534.apps.PastaPlayer.presentation.components.HomeOptionsBottomSheet
 import rigatoni534.apps.PastaPlayer.presentation.components.MiniPlayerHeight
+import rigatoni534.apps.PastaPlayer.presentation.components.SignOffNoticeUiModel
 import rigatoni534.apps.PastaPlayer.presentation.components.RecentlyPlayedSection
 import rigatoni534.apps.PastaPlayer.presentation.components.RecentlyPlayedSectionMinSongsToShow
 import rigatoni534.apps.PastaPlayer.presentation.components.SmartImage
@@ -142,7 +143,9 @@ fun HomeScreen(
     jellyfinViewModel: JellyfinDashboardViewModel = hiltViewModel(),
     playlistViewModel: PlaylistViewModel = hiltViewModel(),
     homeMetricsViewModel: HomeMetricsViewModel = hiltViewModel(),
-    onOpenSidebar: () -> Unit
+    onOpenSidebar: () -> Unit,
+    signOffNotice: SignOffNoticeUiModel,
+    onOpenSignOffDownload: (String) -> Unit
 ) {
     val context = LocalContext.current
     // DETECTAR MODO BENCHMARK
@@ -612,7 +615,10 @@ fun HomeScreen(
             onDismissRequest = { showChangelogBottomSheet = false },
             sheetState = sheetState
         ) {
-            ChangelogBottomSheet()
+            ChangelogBottomSheet(
+                signOffNotice = signOffNotice,
+                onOpenSignOffDownload = onOpenSignOffDownload
+            )
         }
     }
     if (showBetaInfoBottomSheet) {

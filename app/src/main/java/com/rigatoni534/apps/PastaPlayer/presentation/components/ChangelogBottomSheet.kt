@@ -129,6 +129,8 @@ private fun changelogVersions(): List<ChangelogVersion> = listOf(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ChangelogBottomSheet(
+    signOffNotice: SignOffNoticeUiModel,
+    onOpenSignOffDownload: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -176,6 +178,15 @@ fun ChangelogBottomSheet(
                 verticalArrangement = Arrangement.spacedBy(24.dp),
                 contentPadding = PaddingValues(bottom = 120.dp)
             ) {
+                if (signOffNotice.enabled) {
+                    item(key = "sign_off_notice") {
+                        SignOffNoticeSection(
+                            notice = signOffNotice,
+                            onDownload = onOpenSignOffDownload
+                        )
+                    }
+                }
+
                 items(changelog, key = { it.version }) { version ->
                     ChangelogVersionItem(version = version)
                 }

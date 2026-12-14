@@ -38,6 +38,15 @@
     <string name="playstore_dialog_release_announcement">Release announcement</string>
     <string name="playstore_dialog_coming_soon">Coming soon</string>
 
+    <!-- Sign-off notice -->
+    <string name="sign_off_notice_label">Development update</string>
+    <string name="sign_off_notice_title">A new horizon</string>
+    <string name="sign_off_notice_body">PastaPlayer is no longer in active development. It never fit well as a fork of PixelPlayer, so this is the end of the road for it — but not for the idea. PastaPlayer continues as PastaPlayer Redux, a fresh app built from scratch. It is early, and it will change, but it has a future. This app will not be updated or maintained. It should keep working for a good while, and if something serious breaks, a patch may come. Thank you for using it.</string>
+    <string name="sign_off_notice_caption">— rigatoni</string>
+    <string name="sign_off_notice_image_cd">Developer sign-off image</string>
+    <string name="sign_off_notice_close">Close</string>
+    <string name="sign_off_notice_download">Download PastaPlayer Redux</string>
+
     <!-- Brick breaker -->
     <string name="easter_egg_thank_you">Thank you for using PastaPlayer!</string>
     <string name="brick_high">HIGH %1$d</string>

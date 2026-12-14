@@ -20,6 +20,15 @@ data class PlayStoreAnnouncementRemoteConfig(
     val linkPendingMessage: String? = null,
 )
 
+data class SignOffNoticeRemoteConfig(
+    val enabled: Boolean = false,
+    val title: String? = null,
+    val body: String? = null,
+    val downloadUrl: String? = null,
+    val downloadActionLabel: String? = null,
+    val closeActionLabel: String? = null,
+)
+
 @Singleton
 class GitHubAnnouncementPropertiesService @Inject constructor() {
 
@@ -41,6 +50,63 @@ class GitHubAnnouncementPropertiesService @Inject constructor() {
         branch: String = "master",
         configPath: String = "remote-config/app-announcements.properties",
     ): Result<PlayStoreAnnouncementRemoteConfig> {
+        return fetchProperties(owner, repo, branch, configPath).map { props ->
+            if (props == null) {
+                PlayStoreAnnouncementRemoteConfig()
+            } else {
+                PlayStoreAnnouncementRemoteConfig(
+                    enabled = props.booleanFlag("play_store_announcement_enabled"),
+                    playStoreUrl = props.stringValue("play_store_url"),
+                    title = props.stringValue("play_store_announcement_title"),
+                    body = props.stringValue("play_store_announcement_body"),
+                    primaryActionLabel = props.stringValue("play_store_primary_action"),
+                    dismissActionLabel = props.stringValue("play_store_dismiss_action"),
+                    linkPendingMessage = props.stringValue("play_store_link_pending_message"),
+                )
+            }
+        }
+    }
+
+    /**
+     * Reads the sign-off notice from the same properties file.
+     *
+     * Expected keys:
+     * - sign_off_notice_enabled
+     * - sign_off_notice_title
+     * - sign_off_notice_body
+     * - sign_off_notice_url
+     * - sign_off_notice_download_action
+     * - sign_off_notice_close_action
+     */
+    suspend fun fetchSignOffNotice(
+        owner: String = "rigatoni534",
+        repo: String = "PastaPlayer",
+        branch: String = "master",
+        configPath: String = "remote-config/app-announcements.properties",
+    ): Result<SignOffNoticeRemoteConfig> {
+        return fetchProperties(owner, repo, branch, configPath).map { props ->
+            if (props == null) {
+                SignOffNoticeRemoteConfig()
+            } else {
+                SignOffNoticeRemoteConfig(
+                    enabled = props.booleanFlag("sign_off_notice_enabled"),
+                    title = props.stringValue("sign_off_notice_title"),
+                    body = props.stringValue("sign_off_notice_body"),
+                    downloadUrl = props.stringValue("sign_off_notice_url"),
+                    downloadActionLabel = props.stringValue("sign_off_notice_download_action"),
+                    closeActionLabel = props.stringValue("sign_off_notice_close_action"),
+                )
+            }
+        }
+    }
+
+    /** Returns null when the properties file is not published yet. */
+    private suspend fun fetchProperties(
+        owner: String,
+        repo: String,
+        branch: String,
+        configPath: String,
+    ): Result<Properties?> {
         return withContext(Dispatchers.IO) {
             var connection: HttpURLConnection? = null
             try {
@@ -55,21 +121,11 @@ class GitHubAnnouncementPropertiesService @Inject constructor() {
                 when (val code = connection.responseCode) {
                     HttpURLConnection.HTTP_OK -> {
                         val response = connection.inputStream.bufferedReader().use { it.readText() }
-                        val props = Properties().apply { load(StringReader(response)) }
-                        val config = PlayStoreAnnouncementRemoteConfig(
-                            enabled = props.booleanFlag("play_store_announcement_enabled"),
-                            playStoreUrl = props.stringValue("play_store_url"),
-                            title = props.stringValue("play_store_announcement_title"),
-                            body = props.stringValue("play_store_announcement_body"),
-                            primaryActionLabel = props.stringValue("play_store_primary_action"),
-                            dismissActionLabel = props.stringValue("play_store_dismiss_action"),
-                            linkPendingMessage = props.stringValue("play_store_link_pending_message"),
-                        )
-                        Result.success(config)
+                        Result.success(Properties().apply { load(StringReader(response)) })
                     }
                     HttpURLConnection.HTTP_NOT_FOUND -> {
-                        Timber.i("Remote announcement properties file not found. Keeping announcement disabled.")
-                        Result.success(PlayStoreAnnouncementRemoteConfig())
+                        Timber.i("Remote announcement properties file not found. Keeping announcements disabled.")
+                        Result.success(null)
                     }
                     else -> {
                         val errorMessage = connection.errorStream?.bufferedReader()?.use { it.readText() }

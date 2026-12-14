@@ -110,6 +110,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import rigatoni534.apps.PastaPlayer.data.github.GitHubAnnouncementPropertiesService
 import rigatoni534.apps.PastaPlayer.data.github.PlayStoreAnnouncementRemoteConfig
+import rigatoni534.apps.PastaPlayer.data.github.SignOffNoticeRemoteConfig
 import rigatoni534.apps.PastaPlayer.data.preferences.AppThemeMode
 import rigatoni534.apps.PastaPlayer.data.preferences.AppThemePreset
 import rigatoni534.apps.PastaPlayer.data.preferences.CustomThemeColors
@@ -134,6 +135,9 @@ import rigatoni534.apps.PastaPlayer.presentation.components.PlayerInternalNaviga
 import rigatoni534.apps.PastaPlayer.presentation.components.PlayStoreAnnouncementDefaults
 import rigatoni534.apps.PastaPlayer.presentation.components.PlayStoreAnnouncementDialog
 import rigatoni534.apps.PastaPlayer.presentation.components.PlayStoreAnnouncementUiModel
+import rigatoni534.apps.PastaPlayer.presentation.components.SignOffNoticeDefaults
+import rigatoni534.apps.PastaPlayer.presentation.components.SignOffNoticeDialog
+import rigatoni534.apps.PastaPlayer.presentation.components.SignOffNoticeUiModel
 import rigatoni534.apps.PastaPlayer.presentation.components.UnifiedPlayerSheetV2
 import rigatoni534.apps.PastaPlayer.presentation.components.calculatePlayerSheetCollapsedTargetY
 import rigatoni534.apps.PastaPlayer.presentation.components.resolveNavBarOccupiedHeight
@@ -483,10 +487,10 @@ class MainActivity : ComponentActivity() {
         val parsed = runCatching { url.toUri() }.getOrNull()
         val scheme = parsed?.scheme?.lowercase()
         val host = parsed?.host?.lowercase()
-        val isPlayStore = scheme == "https" &&
-            (host == "play.google.com" || host == "market.android.com")
-        if (!isPlayStore) {
-            LogUtils.w(this, "Refusing to open non-Play-Store announcement URL: $url")
+        val isAllowedHost = scheme == "https" &&
+            (host == "play.google.com" || host == "market.android.com" || host == "rigatoni534.github.io")
+        if (!isAllowedHost) {
+            LogUtils.w(this, "Refusing to open announcement URL outside the allow-list: $url")
             return
         }
         val intent = Intent(Intent.ACTION_VIEW, parsed)
@@ -507,6 +511,18 @@ class MainActivity : ComponentActivity() {
             primaryActionLabel = primaryActionLabel ?: fallback.primaryActionLabel,
             dismissActionLabel = dismissActionLabel ?: fallback.dismissActionLabel,
             linkPendingMessage = linkPendingMessage ?: fallback.linkPendingMessage,
+        )
+    }
+
+    private fun SignOffNoticeRemoteConfig.toUiModel(context: Context): SignOffNoticeUiModel {
+        val fallback = SignOffNoticeDefaults.localizedTemplate(context)
+        return fallback.copy(
+            enabled = enabled,
+            title = title ?: fallback.title,
+            body = body ?: fallback.body,
+            downloadUrl = downloadUrl ?: fallback.downloadUrl,
+            downloadActionLabel = downloadActionLabel ?: fallback.downloadActionLabel,
+            closeActionLabel = closeActionLabel ?: fallback.closeActionLabel,
         )
     }
 
@@ -784,6 +800,10 @@ class MainActivity : ComponentActivity() {
             mutableStateOf(PlayStoreAnnouncementDefaults.localizedTemplate(context))
         }
         var showPlayStoreAnnouncement by remember { mutableStateOf(false) }
+        var signOffNotice by remember {
+            mutableStateOf(SignOffNoticeDefaults.localizedTemplate(context))
+        }
+        var showSignOffNotice by remember { mutableStateOf(false) }
 
         LaunchedEffect(Unit) {
             if (PlayStoreAnnouncementDefaults.LOCAL_PREVIEW_ENABLED) {
@@ -792,7 +812,23 @@ class MainActivity : ComponentActivity() {
                 return@LaunchedEffect
             }
 
-            announcementService.fetchPlayStoreAnnouncement()
+            // The sign-off notice owns the startup slot. The Play Store notice
+            // is only used when the sign-off notice is switched off remotely.
+            announcementService.fetchSignOffNotice()
+                .onSuccess { remoteConfig ->
+                    val resolvedNotice = remoteConfig.toUiModel(this@MainActivity)
+                    signOffNotice = resolvedNotice
+                    showSignOffNotice = resolvedNotice.enabled
+                }
+                .onFailure { throwable ->
+                    LogUtils.w(
+                        this@MainActivity,
+                        "Remote sign-off notice unavailable. ${throwable.message.orEmpty()}",
+                    )
+                }
+
+            if (!showSignOffNotice) {
+                announcementService.fetchPlayStoreAnnouncement()
                 .onSuccess { remoteConfig ->
                     val resolvedAnnouncement = remoteConfig.toUiModel(this@MainActivity)
                     playStoreAnnouncement = resolvedAnnouncement
@@ -804,6 +840,7 @@ class MainActivity : ComponentActivity() {
                         "Remote announcement unavailable. Keeping popup disabled. ${throwable.message ?: ""}",
                     )
                 }
+            }
         }
 
         LaunchedEffect(userPreferencesRepository) {
@@ -1024,7 +1061,9 @@ class MainActivity : ComponentActivity() {
                                 paddingValues = innerPadding,
                                 userPreferencesRepository = userPreferencesRepository,
                                 onSearchBarActiveChange = { isSearchBarActive = it },
-                                onOpenSidebar = { scope.launch { drawerState.open() } }
+                                onOpenSidebar = { scope.launch { drawerState.open() } },
+                                signOffNotice = signOffNotice,
+                                onOpenSignOffDownload = { url -> openExternalUrl(url) }
                             )
                         }
 
@@ -1181,6 +1220,17 @@ class MainActivity : ComponentActivity() {
                                 onDismiss = { showPlayStoreAnnouncement = false },
                                 onOpenPlayStore = { url ->
                                     showPlayStoreAnnouncement = false
+                                    openExternalUrl(url)
+                                }
+                            )
+                        }
+
+                        if (showSignOffNotice) {
+                            SignOffNoticeDialog(
+                                notice = signOffNotice,
+                                onDismiss = { showSignOffNotice = false },
+                                onDownload = { url ->
+                                    showSignOffNotice = false
                                     openExternalUrl(url)
                                 }
                             )
